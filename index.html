@@ -89,7 +89,7 @@
 </head>
 <body>
   <header>
-    <div class="badge">Telegram Mini App • Demo</div>
+    <div class="badge">Telegram Mini App • Demo v2</div>
     <h1>Конструктор решений</h1>
     <p class="sub">Соберите нужные модули — заказ сразу передастся в чат с ботом</p>
   </header>
@@ -101,7 +101,7 @@
       <div class="total-label">Выбрано на сумму</div>
       <div class="total-val" id="totalVal">0 ₽</div>
     </div>
-    <button class="btn" id="sendBtn" onclick="submitOrder()">Отправить в бота</button>
+    <button class="btn" id="sendBtn" type="button" onclick="submitOrder()">Оформить заказ</button>
   </div>
 
   <div class="modal-backdrop" id="orderModal">
@@ -173,16 +173,12 @@
 
       const total = getTotal();
       document.getElementById("totalVal").textContent = formatRub(total);
+      const sendBtn = document.getElementById("sendBtn");
+      sendBtn.textContent = total > 0 ? "Оформить заказ" : "Выберите модули";
+      sendBtn.style.opacity = total > 0 ? "1" : "0.5";
 
       if (tg && tg.MainButton) {
-        if (total > 0) {
-          tg.MainButton.setText("Оформить заказ • " + formatRub(total));
-          tg.MainButton.show();
-          document.getElementById("fallbackBar").style.display = "none";
-        } else {
-          tg.MainButton.hide();
-          document.getElementById("fallbackBar").style.display = "flex";
-        }
+        tg.MainButton.hide();
       }
     }
 
@@ -231,9 +227,6 @@
       showSuccessModal(selected, total);
     }
 
-    if (tg && tg.MainButton) {
-      tg.MainButton.onClick(submitOrder);
-    }
     render();
   </script>
 </body>
