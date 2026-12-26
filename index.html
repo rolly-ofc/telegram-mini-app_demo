@@ -61,6 +61,30 @@
     }
     .total-label { font-size: 12px; color: var(--hint); }
     .total-val { font-size: 18px; font-weight: 700; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 999;
+      backdrop-filter: blur(6px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 380px; background: var(--secondary-bg);
+      border-radius: 20px; padding: 22px 18px; text-align: center;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .modal-icon { font-size: 42px; margin-bottom: 8px; }
+    .modal h2 { font-size: 19px; margin-bottom: 6px; }
+    .modal-list {
+      text-align: left; background: rgba(15, 23, 42, 0.55); border-radius: 12px;
+      padding: 12px; margin: 14px 0; font-size: 13px; line-height: 1.5; color: var(--text);
+    }
+    .modal-total { font-size: 17px; font-weight: 700; color: var(--accent); margin-bottom: 14px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; }
+    .btn-secondary {
+      background: rgba(148, 163, 184, 0.18); color: var(--text);
+      border: none; border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -78,6 +102,20 @@
       <div class="total-val" id="totalVal">0 ₽</div>
     </div>
     <button class="btn" id="sendBtn" onclick="submitOrder()">Отправить в бота</button>
+  </div>
+
+  <div class="modal-backdrop" id="orderModal">
+    <div class="modal">
+      <div class="modal-icon">✅</div>
+      <h2>Заказ сформирован!</h2>
+      <p class="sub">Демо-режим Mini App (Main App / Menu Button)</p>
+      <div class="modal-list" id="modalItems"></div>
+      <div class="modal-total" id="modalTotal"></div>
+      <div class="modal-actions">
+        <button class="btn" style="padding: 12px;" onclick="closeApp()">Закрыть и вернуться в чат</button>
+        <button class="btn-secondary" onclick="resetCart()">Собрать новый заказ</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -148,22 +186,49 @@
       }
     }
 
+    function showSuccessModal(selected, total) {
+      document.getElementById("modalItems").innerHTML = selected
+        .map(it => `• ${it.title} ×${it.qty} — <b>${formatRub(it.price * it.qty)}</b>`)
+        .join("<br>");
+      document.getElementById("modalTotal").textContent = "Итого: " + formatRub(total);
+      document.getElementById("orderModal").classList.add("open");
+      if (tg && tg.MainButton) tg.MainButton.hide();
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+    }
+
+    function closeApp() {
+      if (tg && tg.close) tg.close();
+      else document.getElementById("orderModal").classList.remove("open");
+    }
+
+    function resetCart() {
+      Object.keys(cart).forEach(k => delete cart[k]);
+      document.getElementById("orderModal").classList.remove("open");
+      render();
+    }
+
     function submitOrder() {
       const selected = ITEMS.filter(it => cart[it.id] > 0).map(it => ({
         title: it.title,
         qty: cart[it.id],
         price: it.price
       }));
-      if (!selected.length) {
-        alert("Выберите хотя бы один модуль");
-        return;
+      if (!selected.length) return;
+      const total = getTotal();
+      const payload = JSON.stringify({ items: selected, total });
+
+      // При запуске с нижней кнопки клавиатуры (initData пустой) — отправляем напрямую в чат бота
+      if (tg && tg.sendData && !tg.initData) {
+        try {
+          tg.sendData(payload);
+          return;
+        } catch (e) {
+          // Фоллбэк на красивое окно внутри приложения
+        }
       }
-      const payload = JSON.stringify({ items: selected, total: getTotal() });
-      if (tg && tg.sendData) {
-        tg.sendData(payload);
-      } else {
-        alert("Демо-режим браузера. Данные для бота:\n" + payload);
-      }
+
+      // При запуске из Main App или Menu Button показываем красивое окно подтверждения прямо внутри Mini App
+      showSuccessModal(selected, total);
     }
 
     if (tg && tg.MainButton) {
